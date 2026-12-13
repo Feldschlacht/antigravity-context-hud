@@ -19,7 +19,7 @@ const path = require("path");
 const crypto = require("crypto");
 const os = require("os");
 
-const VERSION = "1.3.5";
+const VERSION = "1.3.7";
 const START_MARKER = `// ==Antigravity Context HUD v${VERSION}==`;
 const END_MARKER = `// ==/Antigravity Context HUD==`;
 const LEGACY_START_PREFIX = "// ==Antigravity Context Bar Mod v";

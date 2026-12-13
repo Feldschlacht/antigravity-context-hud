@@ -14,7 +14,8 @@ It reads local `transcript.jsonl` logs and local RPC metadata directly, consumin
 ## Features
 - **Collapsed View**:
   - Shows context usage (%), elapsed time since the last response (highlighted in yellow at 5+ minutes), and a progress bar with 200k / 350k token ticks. Also displays a compaction count badge if automatic compaction has occurred.
-  - Hover to inspect token counts, latest cache hit rate, and short model name.
+  - Displays a row of cache-hit dots below the progress bar for each step in the latest turn (left to right from first to latest step; green: 80%+, yellow: 50-79%, orange: <50%). Hover over any dot to inspect that step's details.
+  - Hover over the card to inspect token counts, cache hit rates (first step / turn / cumulative), and short model name.
   - Click to expand the detail panel.
 - **Expanded View**:
   - **Usage (%) + Progress Bar**: Calculates usage from actual input tokens (`input_tokens + cache_read_tokens`) up to 1 decimal place (omits `.0` for whole numbers).

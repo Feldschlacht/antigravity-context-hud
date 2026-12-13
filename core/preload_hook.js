@@ -1,4 +1,4 @@
-// ==Antigravity Context HUD v1.3.5==
+// ==Antigravity Context HUD v1.3.7==
 ;(function () {
   "use strict";
   if (typeof window === "undefined") return;
@@ -100,6 +100,15 @@
           cacheCumShort: function (r) {
             return "(累計 " + r + "%)";
           },
+          cacheTipMulti: function (firstR, turnR, cumR, count) {
+            return "キャッシュ 初手 " + firstR + "% / ターン " + turnR + "% (累計 " + cumR + "% · " + count + " steps)";
+          },
+          cacheTipSingle: function (latestR, cumR) {
+            return "キャッシュ " + latestR + "% (累計 " + cumR + "%)";
+          },
+          cacheDotTip: function (isFirst, step, model, rateStr, tokStr) {
+            return (isFirst ? "初手 " : "") + "#" + step + (model ? " " + model : "") + " / キャッシュ " + rateStr + "% (" + tokStr + ")";
+          },
           elapsedUnderMinShort: "1分未満",
           elapsedMinShort: function (m) {
             return m + "分前";
@@ -109,6 +118,12 @@
           },
           elapsedHourCompact: function (h) {
             return h + "時間前";
+          },
+          elapsedDayHourShort: function (d, h) {
+            return d + "日" + (h > 0 ? h + "時間" : "") + "前";
+          },
+          elapsedDayCompact: function (d) {
+            return d + "日前";
           },
           catSys: "システム",
           catCustom: "ルール・スキル",
@@ -169,6 +184,15 @@
           cacheCumShort: function (r) {
             return "(Total " + r + "%)";
           },
+          cacheTipMulti: function (firstR, turnR, cumR, count) {
+            return "Cache 1st " + firstR + "% / Turn " + turnR + "% (Total " + cumR + "% · " + count + " steps)";
+          },
+          cacheTipSingle: function (latestR, cumR) {
+            return "Cache " + latestR + "% (Total " + cumR + "%)";
+          },
+          cacheDotTip: function (isFirst, step, model, rateStr, tokStr) {
+            return (isFirst ? "1st " : "") + "#" + step + (model ? " " + model : "") + " / Cache " + rateStr + "% (" + tokStr + ")";
+          },
           elapsedUnderMinShort: "<1m",
           elapsedMinShort: function (m) {
             return m + "m ago";
@@ -178,6 +202,12 @@
           },
           elapsedHourCompact: function (h) {
             return h + "h ago";
+          },
+          elapsedDayHourShort: function (d, h) {
+            return d + "d" + (h > 0 ? h + "h" : "") + " ago";
+          },
+          elapsedDayCompact: function (d) {
+            return d + "d ago";
           },
           catSys: "System",
           catCustom: "Rules/Skills",
@@ -373,10 +403,15 @@
           } else if (mins < 60) {
             text = t.elapsedMinShort(mins);
             compactText = text;
-          } else {
+          } else if (mins < 1440) {
             var hrs = Math.floor(mins / 60);
             text = t.elapsedHourMinShort(hrs, mins % 60);
             compactText = t.elapsedHourCompact(hrs);
+          } else {
+            var days = Math.floor(mins / 1440);
+            var remHrs = Math.floor((mins % 1440) / 60);
+            text = t.elapsedDayHourShort(days, remHrs);
+            compactText = t.elapsedDayCompact(days);
           }
           return { text: text, compactText: compactText, minutes: mins, isStale: mins >= 5 };
         } catch (e) {
@@ -1038,13 +1073,62 @@
           var cpsC = stats.compactions || [];
           var compCountC = cpsC.length;
           var modelShortC = formatShortModel(stats.latestModel);
+          var recentC = stats.recentSteps || [];
+          var latestTurnSteps = [];
+          if (recentC.length > 0) {
+            var latestTurnNo = recentC[0].turnNumber;
+            for (var ti = 0; ti < recentC.length; ti++) {
+              if (recentC[ti].turnNumber === latestTurnNo) {
+                latestTurnSteps.push(recentC[ti]);
+              } else {
+                break;
+              }
+            }
+            latestTurnSteps.reverse();
+          }
+
+          var firstCacheRate = latestTurnSteps.length > 0 ? latestTurnSteps[0].cacheRate : null;
+          var turnCacheRate = null;
+          if (latestTurnSteps.length > 0) {
+            var turnPromptSum = 0;
+            var turnCacheSum = 0;
+            for (var tj = 0; tj < latestTurnSteps.length; tj++) {
+              var tItem = latestTurnSteps[tj];
+              var tPrompt = Number(tItem.promptTotal) || 0;
+              var tCacheRead = typeof tItem.cacheRead === "number"
+                ? tItem.cacheRead
+                : tPrompt * ((Number(tItem.cacheRate) || 0) / 100);
+              turnPromptSum += tPrompt;
+              turnCacheSum += tCacheRead;
+            }
+            if (turnPromptSum > 0) {
+              turnCacheRate = Math.round((turnCacheSum / turnPromptSum) * 1000) / 10;
+            }
+          }
+
           var tipLines = [t.panelExpandTip];
           var tipDetails = [];
           if (stats.hasTokenData && stats.latestTokens) {
             tipDetails.push(fmtNum(stats.latestTokens.promptTotal) + " / " + fmtNum(maxEst) + " tokens");
           }
           if (stats.cacheStats) {
-            tipDetails.push(t.cacheShort + " " + formatPctValue(stats.cacheStats.latestRate) + "%");
+            if (latestTurnSteps.length > 1 && firstCacheRate !== null && turnCacheRate !== null) {
+              tipDetails.push(
+                t.cacheTipMulti(
+                  formatPctValue(firstCacheRate),
+                  formatPctValue(turnCacheRate),
+                  formatPctValue(stats.cacheStats.cumulativeRate),
+                  latestTurnSteps.length
+                )
+              );
+            } else {
+              tipDetails.push(
+                t.cacheTipSingle(
+                  formatPctValue(stats.cacheStats.latestRate),
+                  formatPctValue(stats.cacheStats.cumulativeRate)
+                )
+              );
+            }
           }
           if (compCountC > 0) {
             tipDetails.push(t.compactionLabel + compCountC + t.compactionUnit);
@@ -1140,7 +1224,32 @@
             );
           }
 
-          panel.replaceChildren(cRow, cTrack);
+          if (latestTurnSteps.length > 0) {
+            var cCacheDots = el(
+              "div",
+              "display:flex;align-items:center;gap:2px;margin-top:2px;margin-left:0.5px;flex-wrap:nowrap;overflow:hidden;"
+            );
+            for (var dk = 0; dk < latestTurnSteps.length; dk++) {
+              var dSt = latestTurnSteps[dk];
+              var dColor = getCacheRateColor(dSt.cacheRate);
+              var dModelShort = formatShortModel(dSt.model);
+              var dDot = el(
+                "span",
+                "width:3px;height:3px;border-radius:50%;flex-shrink:0;opacity:0.9;background:" + dColor + ";"
+              );
+              dDot.title = t.cacheDotTip(
+                dk === 0,
+                dSt.stepIndex,
+                dModelShort,
+                formatPctValue(dSt.cacheRate),
+                fmtCompactTok(dSt.promptTotal)
+              );
+              cCacheDots.appendChild(dDot);
+            }
+            panel.replaceChildren(cRow, cTrack, cCacheDots);
+          } else {
+            panel.replaceChildren(cRow, cTrack);
+          }
           return;
         }
 

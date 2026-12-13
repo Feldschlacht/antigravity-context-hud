@@ -1,4 +1,4 @@
-// ==Antigravity Context HUD v1.3.5==
+// ==Antigravity Context HUD v1.3.7==
 ;(function () {
   "use strict";
 
@@ -287,6 +287,7 @@
                   turnNumber: tNo,
                   model: (typeof obj.model === "string" && obj.model.trim()) ? obj.model.trim() : (activeLastModel || exactModel || settingModel || null),
                   promptTotal: tok.promptTotal,
+                  cacheRead: tok.cacheRead,
                   deltaPrompt,
                   cacheRate: stepCacheRate,
                   output: tok.output,
@@ -385,6 +386,7 @@
           turnGapMs: tm ? tm.gapFromPrevTurnMs : null,
           model: item.model,
           promptTotal: item.promptTotal,
+          cacheRead: item.cacheRead,
           deltaPrompt: item.deltaPrompt,
           cacheRate: item.cacheRate,
           output: item.output,
