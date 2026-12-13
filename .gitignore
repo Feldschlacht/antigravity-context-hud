@@ -1,0 +1,17 @@
+# Logs
+*.log
+*.log.old
+
+# Backups & temp files
+backup/
+*.bak
+*.orig
+*.tmp
+*.zip
+
+# OS generated files
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+.DS_Store
